@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: product-catalog}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: product-catalog}}
+  template:
+    metadata: {labels: {app: product-catalog}}
+    spec:
+      initContainers:
+        - name: wait-for-mysql
+          image: mysql:8.0
+          command: [sh, -c, "until mysqladmin ping -h mysql --silent; do sleep 3; done"]
+      containers:
+        - name: app
+          image: product-catalog:local
+          ports: [{containerPort: 5000}]
+          env:
+            - {name: DB_HOST, value: mysql}
+            - name: DB_PASS
+              valueFrom: {secretKeyRef: {name: db-secret, key: DB_PASS}}
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: product-catalog}
+spec:
+  selector: {app: product-catalog}
+  ports: [{port: 5000}]
